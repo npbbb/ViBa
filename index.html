@@ -327,6 +327,9 @@ footer{padding:22px max(5vw,18px);font-size:14px;color:var(--mute);text-align:ce
 .pick{position:relative;cursor:pointer}.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.pick:focus-within{outline:3px solid var(--deep);outline-offset:3px}
 .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
 .msg{font-size:14px;color:var(--mute);margin:0 0 14px}
+.btn[hidden]{display:none!important}
+.dentro-app{background:#fff6e5;border:1px solid #f0c36d;border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:14px;color:#5a3d00}
+.dentro-app p{margin:0 0 8px}.dentro-app .row{margin:6px 0 4px}
 .err{color:var(--deep);font-size:14px;min-height:1em;margin:0 0 8px}
 </style>
 <div class="abar" id="abar" hidden><span id="abarTxt">Modo administradora</span><button id="logout">Salir</button></div>
@@ -334,8 +337,14 @@ footer{padding:22px max(5vw,18px);font-size:14px;color:var(--mute);text-align:ce
 <div class="modal" id="login" hidden><div class="box">
  <h3>Acceso para administrar</h3>
  <p class="msg" id="loginMsg"></p>
+ <div class="dentro-app" id="dentroApp" hidden>
+  <p><b>Estás viendo la página dentro de otra aplicación</b> (WhatsApp, Instagram…). Desde aquí Google no deja entrar.</p>
+  <p>Abrila en <b>Chrome</b> o <b>Safari</b>:</p>
+  <div class="row"><a class="btn small" id="abrirChrome" hidden>Abrir en Chrome</a><button class="btn ghost small" id="copiarEnlace" type="button">Copiar enlace</button></div>
+  <p class="msg" id="copiado"></p>
+ </div>
  <p class="err" id="loginErr"></p>
- <div class="row"><button class="btn ghost small" data-close>Cancelar</button><button class="btn small" id="loginGo">Entrar</button></div>
+ <div class="row"><button class="btn ghost small" data-close>Cancelar</button><button class="btn small" id="loginGo">Entrar con Google</button></div>
 </div></div>
 
 <div class="modal" id="form" hidden><form class="box" id="pf">
@@ -406,6 +415,7 @@ async function startFirebase(){
  firebase.initializeApp(FIREBASE);
  fb={db:firebase.firestore(),auth:firebase.auth()};
  fb.db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+ fb.auth.getRedirectResult().catch(e=>{openLogin();$('loginErr').textContent=textoError(e)});
  fb.auth.onAuthStateChanged(u=>{setAdmin(!!u&&ADMINS.map(e=>e.toLowerCase()).includes((u.email||'').toLowerCase()));if(u&&!isAdmin){$('abarTxt').textContent='Esta cuenta no puede administrar';$('abar').hidden=false}});
 }
 if(FIREBASE){startFirebase().catch(()=>{demoLoad();render()})}else{demoLoad();try{if(sessionStorage.getItem('viba-admin'))isAdmin=true}catch(e){}}
@@ -436,15 +446,41 @@ function render(){
 window.addEventListener('hashchange',route);
 
 /* ---- acceso oculto: entrar con #admin al final de la dirección ---- */
+/* ¿Se abrió dentro de WhatsApp, Instagram, Facebook…? Ahí Google no deja iniciar sesión */
+const UA=navigator.userAgent||'';
+const dentroDeApp=/WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|TikTok|musical_ly|; wv\)/i.test(UA);
+const esAndroid=/Android/i.test(UA);
+const enlaceAdmin=location.origin+'/#admin';
 function openLogin(){
  if(isAdmin){return}
- $('loginErr').textContent='';
- $('loginMsg').textContent=fb?'Entrá con la cuenta de Google autorizada para añadir y editar productos.':'Modo prueba: todavía no está conectada a Firebase. Lo que añadas se guarda solo en este navegador.';
+ $('loginErr').textContent='';$('copiado').textContent='';
+ $('loginMsg').textContent=(fb||FIREBASE)?'Entrá con la cuenta de Google de ViBa (viba.indumentaria@gmail.com) para añadir y editar productos.':'Modo prueba: todavía no está conectada a Firebase. Lo que añadas se guarda solo en este navegador.';
+ $('dentroApp').hidden=!dentroDeApp;
+ if(dentroDeApp&&esAndroid){$('abrirChrome').hidden=false;$('abrirChrome').href='intent://'+location.host+'/#admin#Intent;scheme=https;package=com.android.chrome;end'}
+ $('loginGo').hidden=dentroDeApp&&!!(fb||FIREBASE);
  $('login').hidden=false;
 }
+$('copiarEnlace').addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText(enlaceAdmin);$('copiado').textContent='✓ Enlace copiado. Pegalo en Chrome o Safari.'}
+ catch(e){$('copiado').textContent='Copiá este enlace: '+enlaceAdmin}
+});
+const proveedorGoogle=()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account',login_hint:'viba.indumentaria@gmail.com'});return p};
+const textoError=e=>{
+ const c=(e&&e.code)||'';
+ if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return 'Cerraste la ventana de Google antes de terminar. Probá de nuevo.';
+ if(c==='auth/network-request-failed')return 'Parece que no hay internet. Revisá la conexión y probá de nuevo.';
+ if(c==='auth/unauthorized-domain')return 'Esta dirección no está autorizada para entrar. Usá '+location.origin+'/#admin';
+ return 'No se pudo iniciar sesión. Probá de nuevo.';
+};
 $('loginGo').addEventListener('click',async()=>{
  if(!fb){try{sessionStorage.setItem('viba-admin','1')}catch(e){}$('login').hidden=true;setAdmin(true);return}
- try{await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());$('login').hidden=true}catch(e){$('loginErr').textContent='No se pudo iniciar sesión. Probá de nuevo.'}
+ $('loginErr').textContent='';
+ try{await fb.auth.signInWithPopup(proveedorGoogle());$('login').hidden=true}
+ catch(e){
+  // Si el navegador bloquea la ventanita de Google, se entra en la misma pestaña
+  if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')){try{await fb.auth.signInWithRedirect(proveedorGoogle());return}catch(e2){e=e2}}
+  $('loginErr').textContent=textoError(e);
+ }
 });
 $('logout').addEventListener('click',async()=>{if(fb)await fb.auth.signOut();try{sessionStorage.removeItem('viba-admin')}catch(e){}setAdmin(false);$('abar').hidden=true});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{b.closest('.modal').hidden=true}));
