@@ -506,9 +506,9 @@ footer{padding:22px max(5vw,18px);font-size:14px;color:var(--mute);text-align:ce
    2) Escribí los correos de Google que pueden añadir productos. */
 const FIREBASE = {
   apiKey: "AIzaSyDCfj_U35KbUwS_StIxXh6xUnNamQnrVCY",
-  // El inicio de sesión pasa por la propia web (vercel.json lo reenvía a Firebase).
-  // Así funciona en iPhone/Safari, que bloquea el inicio de sesión entre dominios distintos.
-  authDomain: location.protocol==='https:'?location.host:"viba-24420.firebaseapp.com",
+  // En iPhone/iPad y Safari el inicio de sesión pasa por la propia web (vercel.json lo reenvía a Firebase),
+  // porque Safari bloquea el inicio de sesión entre dominios distintos. En el resto de navegadores se usa el de Firebase.
+  authDomain: (location.protocol==='https:'&&(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|Edg|OPR|Android|Firefox|FxiOS/.test(navigator.userAgent))))?location.host:"viba-24420.firebaseapp.com",
   projectId: "viba-24420",
   storageBucket: "viba-24420.firebasestorage.app",
   messagingSenderId: "824435102498",
