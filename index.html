@@ -12,10 +12,10 @@
 <meta property="og:site_name" content="ViBa Indumentaria">
 <meta property="og:title" content="ViBa Indumentaria · Ropa femenina">
 <meta property="og:description" content="Ropa femenina en Ciudad de la Costa. Mirá nuestras prendas y consultá por WhatsApp. Pagás por transferencia o Mercado Pago.">
-<meta property="og:image" content="https://viba-dun.vercel.app/vista-previa.jpg">
+<meta property="og:image" content="https://vivamodafem.com/vista-previa.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url" content="https://viba-dun.vercel.app/">
+<meta property="og:url" content="https://vivamodafem.com/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -730,7 +730,7 @@ const textoError=e=>{
  const c=(e&&e.code)||'';
  if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return 'Cerraste la ventana de Google antes de terminar. Probá de nuevo.';
  if(c==='auth/network-request-failed')return 'Parece que no hay internet. Revisá la conexión y probá de nuevo.';
- if(c==='auth/unauthorized-domain')return 'Esta dirección no está autorizada para entrar. Usá '+location.origin+'/#admin';
+ if(c==='auth/unauthorized-domain')return 'Falta autorizar '+location.hostname+' en Firebase (Authentication → Configuración → Dominios autorizados).';
  return 'No se pudo iniciar sesión. Probá de nuevo.';
 };
 $('loginGo').addEventListener('click',async()=>{
