@@ -442,16 +442,25 @@ async function startFirebase(){
  fb={db:firebase.firestore(),auth:firebase.auth()};
  fb.db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
  fb.auth.getRedirectResult().catch(e=>{openLogin();$('loginErr').textContent=textoError(e)});
- fb.auth.onAuthStateChanged(u=>{setAdmin(!!u&&ADMINS.map(e=>e.toLowerCase()).includes((u.email||'').toLowerCase()));if(u&&!isAdmin){$('abarTxt').textContent='Esta cuenta no puede administrar';$('abar').hidden=false}});
+ fb.auth.onAuthStateChanged(u=>{
+  autorizado=!!u&&ADMINS.map(e=>e.toLowerCase()).includes((u.email||'').toLowerCase());
+  // Los botones de administrar solo aparecen si en esta pestaña se entró con #admin
+  setAdmin(autorizado&&modoAdmin());
+  if(u&&!autorizado&&modoAdmin()){$('abarTxt').textContent='Esta cuenta no puede administrar';$('abar').hidden=false}
+ });
 }
-if(FIREBASE){startFirebase().catch(()=>{demoLoad();render()})}else{demoLoad();try{if(sessionStorage.getItem('viba-admin'))isAdmin=true}catch(e){}}
+/* El modo administrador se activa con #admin y dura hasta cerrar la pestaña o tocar «Salir» */
+let autorizado=false;
+const modoAdmin=()=>{try{return sessionStorage.getItem('viba-admin')==='1'}catch(e){return false}};
+const setModoAdmin=v=>{try{v?sessionStorage.setItem('viba-admin','1'):sessionStorage.removeItem('viba-admin')}catch(e){}};
+if(FIREBASE){startFirebase().catch(()=>{demoLoad();render()})}else{demoLoad();if(modoAdmin())isAdmin=true}
 
-function setAdmin(v){isAdmin=v;document.body.classList.toggle('admin',v);$('abar').hidden=!v;$('abarTxt').textContent=fb?'Modo administradora':'Modo administradora · prueba';render()}
+function setAdmin(v){isAdmin=v;if(v)$('login').hidden=true;document.body.classList.toggle('admin',v);$('abar').hidden=!v;$('abarTxt').textContent=fb?'Modo administradora':'Modo administradora · prueba';render()}
 
 /* ---- vistas ---- */
 function route(){
  const h=location.hash.slice(1);
- if(h==='admin'){openLogin();history.replaceState(null,'',location.pathname);return}
+ if(h==='admin'){history.replaceState(null,'',location.pathname+location.search);setModoAdmin(true);if(autorizado)setAdmin(true);else openLogin();route();return}
  const c=CATS.find(x=>x[0]===h);
  $('home').hidden=!!c;$('catview').hidden=!c;
  if(c){window.scrollTo(0,0);render()}
@@ -505,7 +514,7 @@ const textoError=e=>{
  return 'No se pudo iniciar sesión. Probá de nuevo.';
 };
 $('loginGo').addEventListener('click',async()=>{
- if(!fb){try{sessionStorage.setItem('viba-admin','1')}catch(e){}$('login').hidden=true;setAdmin(true);return}
+ if(!fb){setModoAdmin(true);$('login').hidden=true;setAdmin(true);return}
  $('loginErr').textContent='';
  try{await fb.auth.signInWithPopup(proveedorGoogle());$('login').hidden=true}
  catch(e){
@@ -514,7 +523,7 @@ $('loginGo').addEventListener('click',async()=>{
   $('loginErr').textContent=textoError(e);
  }
 });
-$('logout').addEventListener('click',async()=>{if(fb)await fb.auth.signOut();try{sessionStorage.removeItem('viba-admin')}catch(e){}setAdmin(false);$('abar').hidden=true});
+$('logout').addEventListener('click',async()=>{setModoAdmin(false);if(fb)await fb.auth.signOut();setAdmin(false);$('abar').hidden=true});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{b.closest('.modal').hidden=true}));
 
 /* ---- formulario ---- */
