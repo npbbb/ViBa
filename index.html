@@ -204,6 +204,11 @@ nav a{text-decoration:none;font-size:16px;padding:10px 2px}nav a:hover{color:var
 .steps li{background:linear-gradient(160deg,#fde8ed,#f8d3dc);border:1.5px solid var(--gold2);border-radius:18px;padding:24px;border-top:4px solid var(--gold);box-shadow:0 10px 24px -16px var(--deep)}
 .steps b{display:block;font-family:"Playfair Display",Georgia,serif;font-weight:600;font-size:26px;margin-bottom:6px;color:var(--gold)}
 .steps p{margin:0;color:var(--ink)}
+.pay{margin-top:clamp(28px,4vw,44px)}.pay h3{font-size:28px;margin-bottom:16px}
+.pays{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.pm{display:flex;align-items:center;gap:16px;padding:18px 20px;border:1.5px solid var(--gold2);border-radius:18px;background:var(--bg);box-shadow:0 10px 24px -18px var(--deep)}
+.pm svg{width:48px;height:48px;flex:none;padding:10px;border-radius:50%;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2e1d10}
+.pm b{display:block;font-weight:600}.pm span{font-size:15px;color:var(--mute)}
 @media(max-width:720px){.steps{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="band how" id="comprar"><div class="wrap">
@@ -211,8 +216,15 @@ nav a{text-decoration:none;font-size:16px;padding:10px 2px}nav a:hover{color:var
  <ol class="steps">
   <li><b>Elegí</b><p>Entrá a la categoría que te guste y mirá las prendas disponibles.</p></li>
   <li><b>Consultá</b><p>Tocá «Consultar» en la prenda y escribinos por WhatsApp con tu talle y color.</p></li>
-  <li><b>Coordinamos</b><p>Acordamos juntas la forma de pago y la entrega que más te sirva.</p></li>
+  <li><b>Pagás y recibís</b><p>Pagás por transferencia o Mercado Pago y coordinamos la entrega.</p></li>
  </ol>
+ <div class="pay">
+  <h3>Formas de pago</h3>
+  <div class="pays">
+   <div class="pm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 12 4l9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Transferencia bancaria</b><span>Te pasamos los datos por WhatsApp</span></div></div>
+   <div class="pm"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M15 15h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><div><b>Mercado Pago</b><span>Te enviamos un link de pago</span></div></div>
+  </div>
+ </div>
 </div></section>
 </main>
 
