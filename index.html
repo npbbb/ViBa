@@ -419,7 +419,7 @@ const shapes={
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const waLink=t=>`https://wa.me/${WA}?text=${encodeURIComponent(t)}`;
-$('waInfo').href=$('waFloat').href=$('waMain').href=waLink('Hola Viviana! Vi la web de ViBa y quiero hacer una consulta');
+$('waInfo').href=$('waFloat').href=$('waMain').href=waLink('¡Hola Viviana! 👋✨ Estuve mirando la web de ViBa y me encantó. ¿Me ayudás con una consulta? 💕');
 $('yr').textContent=new Date().getFullYear();
 $('cats').innerHTML=CATS.map(([k,n,s])=>`<a class="cat" href="#${k}"><svg viewBox="0 0 200 200" aria-hidden="true"><ellipse cx="100" cy="184" rx="56" ry="6" fill="var(--deep)" opacity=".12"/>${shapes[s]}</svg><div><h3>${esc(n)}</h3><span>Ver prendas →</span></div></a>`).join('');
 $('pCat').innerHTML=CATS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
@@ -468,7 +468,8 @@ function route(){
 function card(p,adm){
  const img=/^data:image\/|^https:\/\//.test(p.foto||'')?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}" loading="lazy">`:'<span class="none">ViBa</span>';
  const tl=(p.talles||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>`<span>${esc(t)}</span>`).join('');
- const msg=`Hola Viviana! Me interesa: ${p.nombre}${p.precio?' ('+p.precio+')':''}. ¿Está disponible?`;
+ const emo={vestidos:'👗',faldas:'👗',blusas:'👚',pantalones:'👖',abrigos:'🧥',accesorios:'👜'}[p.cat]||'🛍️';
+ const msg=`¡Hola Viviana! 😍 Me enamoré de esta prenda de ViBa:\n${emo} ${p.nombre}${p.precio?`\n💰 ${p.precio}`:''}\n¿La tenés disponible? ¿En qué talles? ✨`;
  const out=!!p.agotado;
  return `<article class="prod${out?' out':''}"><div class="ph">${img}${out?'<span class="tag">Agotado</span>':''}</div><div class="pb"><h3>${esc(p.nombre)}</h3>${p.precio?`<span class="price">${esc(p.precio)}</span>`:''}${tl?`<div class="tl">${tl}</div>`:''}${p.desc?`<p class="pd">${esc(p.desc)}</p>`:''}${out?'<span class="sold">Sin stock por ahora</span>':`<a class="btn small" href="${waLink(msg)}"><svg class="wa" aria-hidden="true"><use href="#wa-i"/></svg>Consultar</a>`}${adm?`<div class="adm" data-id="${esc(p.id)}"><button data-act="edit">Editar</button><button data-act="stock">${out?'Volver a la venta':'Marcar agotado'}</button><button class="del" data-act="del">Borrar</button></div>`:''}</div></article>`;
 }
@@ -482,7 +483,7 @@ function render(){
  $('cvTitle').textContent=c[1];
  $('cvCount').textContent=disp?`${disp} ${disp===1?'prenda disponible':'prendas disponibles'}`:'';
  $('addBtn').hidden=!isAdmin;
- $('grid').innerHTML=list.length?list.map(p=>card(p,isAdmin)).join(''):`<div class="empty" style="grid-column:1/-1"><p>${isAdmin?'Todavía no hay prendas en esta categoría. Tocá «Añadir producto» para cargar la primera.':'Muy pronto vas a encontrar acá nuestras prendas. Mientras tanto, escribinos y te contamos qué hay disponible.'}</p>${isAdmin?'':`<a class="btn" href="${waLink('Hola Viviana! Quiero consultar por '+c[1].toLowerCase())}"><svg class="wa" aria-hidden="true"><use href="#wa-i"/></svg>Consultar por WhatsApp</a>`}</div>`;
+ $('grid').innerHTML=list.length?list.map(p=>card(p,isAdmin)).join(''):`<div class="empty" style="grid-column:1/-1"><p>${isAdmin?'Todavía no hay prendas en esta categoría. Tocá «Añadir producto» para cargar la primera.':'Muy pronto vas a encontrar acá nuestras prendas. Mientras tanto, escribinos y te contamos qué hay disponible.'}</p>${isAdmin?'':`<a class="btn" href="${waLink('¡Hola Viviana! 💕 Estoy buscando '+c[1].toLowerCase()+' y quería saber qué tenés disponible ✨')}"><svg class="wa" aria-hidden="true"><use href="#wa-i"/></svg>Consultar por WhatsApp</a>`}</div>`;
 }
 window.addEventListener('hashchange',route);
 
