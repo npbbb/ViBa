@@ -274,6 +274,10 @@ nav .favlink{display:inline-flex;align-items:center;gap:5px}.favlink svg{width:2
 .stars button{width:46px;height:46px;border:0;background:none;font-size:34px;line-height:1;color:var(--line);cursor:pointer;padding:0}
 .stars button.on{color:var(--gold)}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.opfs{display:flex;gap:8px;flex-wrap:wrap}
+.opfs button{width:76px;height:76px;padding:0;border:1.5px solid var(--gold2);border-radius:12px;overflow:hidden;cursor:zoom-in;background:var(--pink)}
+.opfs img{width:100%;height:100%;object-fit:cover;display:block}
+#opZoom{cursor:zoom-out}#opZoom img{max-width:min(100%,900px);max-height:86vh;border-radius:16px;border:2px solid var(--gold2);display:block}
 .gracias{text-align:center;padding:10px 0}.gracias p{font-size:18px;margin:0 0 18px}
 </style>
 <section class="band ops" id="opiniones"><div class="wrap">
@@ -445,12 +449,17 @@ footer{padding:22px max(5vw,18px);font-size:14px;color:var(--mute);text-align:ce
   <label class="f">Tu nombre<input id="opNombre" maxlength="40" placeholder="Lucía" autocomplete="given-name"></label>
   <div class="f">Calificación<div class="stars" id="opStars" role="radiogroup" aria-label="Calificación de 1 a 5 estrellas"></div></div>
   <label class="f">Comentario<textarea id="opTexto" maxlength="500" placeholder="Me encantó la atención y la calidad de la ropa…"></textarea></label>
+  <div class="f">Fotos (opcional, hasta 3)
+   <div class="photos" id="opFotos"></div>
+   <div><label class="btn ghost small pick" id="opPick"><svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span id="opPickTxt">Añadir foto</span><input id="opFile" type="file" accept="image/*" multiple></label></div>
+  </div>
   <label class="hp" aria-hidden="true">Web<input id="opWeb" tabindex="-1" autocomplete="off"></label>
   <p class="err" id="opErr"></p>
   <div class="row"><button type="button" class="btn ghost small" data-close>Cancelar</button><button class="btn small" id="opEnviar">Enviar opinión</button></div>
  </div>
  <div class="gracias" id="opGracias" hidden><h3>¡Gracias! 💕</h3><p>Tu opinión se publicará en breve.</p><button type="button" class="btn small" data-close>Cerrar</button></div>
 </form></div>
+<div class="modal" id="opZoom" hidden><button class="fx" aria-label="Cerrar">×</button><img id="opZoomImg" alt="Foto de la opinión"></div>
 <div class="modal" id="anModal" hidden><form class="box" id="anForm">
  <h3>Barra de anuncio</h3>
  <p class="msg">Aparece arriba de todo en la web. Dejala vacía para ocultarla.</p>
@@ -754,9 +763,9 @@ function openForm(p){
  $('form').hidden=false;$('pName').focus();
 }
 $('addBtn').addEventListener('click',()=>openForm(null));
-function achicar(file){return new Promise((ok,ko)=>{
+function achicar(file,m=800,q=.74){return new Promise((ok,ko)=>{
  const img=new Image(),url=URL.createObjectURL(file);
- img.onload=()=>{const m=800,r=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',.74))};
+ img.onload=()=>{const r=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',q))};
  img.onerror=()=>{URL.revokeObjectURL(url);ko()};img.src=url;
 })}
 $('pPhoto').addEventListener('change',async e=>{
@@ -793,7 +802,9 @@ $('anForm').addEventListener('submit',async e=>{
 });
 
 /* ---- opiniones de clientas (se publican solo cuando la administradora las aprueba) ---- */
-let ops=[],opsAdmin=[],opsVer=6,opStars=0,unsubAdmin=null;
+let ops=[],opsAdmin=[],opsVer=6,opStars=0,unsubAdmin=null,opFotos=[];
+const OPMAX=3;
+const fotosOp=o=>(Array.isArray(o.fotos)?o.fotos:[]).filter(f=>typeof f==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(f)).slice(0,OPMAX);
 const DEMO_OP='viba-demo-opiniones';
 const msDe=f=>f&&typeof f.toMillis==='function'?f.toMillis():(+f||0);
 const estrellas=n=>{n=Math.max(0,Math.min(5,Math.round(n)));return `<span class="st" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`};
@@ -811,7 +822,8 @@ function syncOpsAdmin(){
  renderOps();
 }
 function opCard(o,adm){
- return `<article class="opc">${estrellas(o.estrellas)}<p>${esc(o.texto)}</p><span class="quien"><b>${esc(o.nombre)}</b>${o.fecha?' · '+fechaTxt(msDe(o.fecha)):''}</span>${adm?`<div class="adm" data-oid="${esc(o.id)}">${o.publicada?'':'<button data-op="pub">Publicar</button>'}<button class="del" data-op="del">Borrar</button></div>`:''}</article>`;
+ const fs=fotosOp(o);
+ return `<article class="opc">${estrellas(o.estrellas)}<p>${esc(o.texto)}</p>${fs.length?`<div class="opfs">${fs.map((f,i)=>`<button type="button" data-opfoto aria-label="Ver foto ${i+1} de ${esc(o.nombre)}"><img src="${esc(f)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}<span class="quien"><b>${esc(o.nombre)}</b>${o.fecha?' · '+fechaTxt(msDe(o.fecha)):''}</span>${adm?`<div class="adm" data-oid="${esc(o.id)}">${o.publicada?'':'<button data-op="pub">Publicar</button>'}<button class="del" data-op="del">Borrar</button></div>`:''}</article>`;
 }
 function renderOps(){
  const pub=(isAdmin?opsAdmin.filter(o=>o.publicada):ops).slice().sort((a,b)=>msDe(b.fecha)-msDe(a.fecha));
@@ -830,10 +842,24 @@ function renderOps(){
  $('opMas').hidden=pub.length<=opsVer;
 }
 $('opMasBtn').addEventListener('click',()=>{opsVer+=6;renderOps()});
+function pintarOpFotos(){
+ $('opFotos').innerHTML=opFotos.map((f,i)=>`<div class="pthumb"><img src="${esc(f)}" alt="Foto ${i+1}"><button type="button" data-opquitar="${i}" aria-label="Quitar foto ${i+1}">×</button></div>`).join('');
+ $('opPick').hidden=opFotos.length>=OPMAX;
+ $('opPickTxt').textContent=opFotos.length?'Añadir otra foto':'Añadir foto';
+}
+$('opFotos').addEventListener('click',e=>{const b=e.target.closest('[data-opquitar]');if(!b)return;opFotos.splice(+b.dataset.opquitar,1);pintarOpFotos()});
+$('opFile').addEventListener('change',async e=>{
+ const fl=[...e.target.files].slice(0,OPMAX-opFotos.length);e.target.value='';
+ for(const f of fl){try{opFotos.push(await achicar(f,700,.7))}catch(err){$('opErr').textContent='No se pudo leer una de las imágenes.'}}
+ pintarOpFotos();
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-opfoto]');if(!b)return;$('opZoomImg').src=b.querySelector('img').src;$('opZoom').hidden=false});
+$('opZoom').addEventListener('click',()=>{$('opZoom').hidden=true;$('opZoomImg').removeAttribute('src')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('opZoom').hidden=true});
 function pintarStars(){$('opStars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===opStars}" aria-label="${n} ${n===1?'estrella':'estrellas'}" data-star="${n}" class="${n<=opStars?'on':''}">★</button>`).join('')}
 $('opStars').addEventListener('click',e=>{const b=e.target.closest('[data-star]');if(!b)return;opStars=+b.dataset.star;pintarStars()});
 $('opBtn').addEventListener('click',()=>{
- opStars=0;pintarStars();$('opNombre').value='';$('opTexto').value='';$('opWeb').value='';$('opErr').textContent='';
+ opStars=0;pintarStars();opFotos=[];pintarOpFotos();$('opFile').value='';$('opNombre').value='';$('opTexto').value='';$('opWeb').value='';$('opErr').textContent='';
  $('opCampos').hidden=false;$('opGracias').hidden=true;$('opModal').hidden=false;$('opNombre').focus();
 });
 $('opForm').addEventListener('submit',async e=>{
@@ -844,10 +870,12 @@ $('opForm').addEventListener('submit',async e=>{
  if(!texto){$('opErr').textContent='Escribí un comentario.';return}
  const listo=()=>{$('opCampos').hidden=true;$('opGracias').hidden=false};
  if($('opWeb').value){listo();return} // trampa para robots
+ if(opFotos.join('').length>800000){$('opErr').textContent='Las fotos ocupan demasiado. Quitá una e intentá de nuevo.';return}
  $('opEnviar').disabled=true;
  try{
-  if(fb){await fb.db.collection('opiniones').add({nombre,estrellas:opStars,texto,publicada:false,fecha:firebase.firestore.FieldValue.serverTimestamp()})}
-  else{const a=demoOps();a.push({id:'o'+Date.now(),nombre,estrellas:opStars,texto,publicada:false,fecha:Date.now()});demoOpsSave(a);opsAdmin=a;renderOps()}
+  const extra=opFotos.length?{fotos:opFotos.slice(0,OPMAX)}:{};
+  if(fb){await fb.db.collection('opiniones').add({nombre,estrellas:opStars,texto,publicada:false,...extra,fecha:firebase.firestore.FieldValue.serverTimestamp()})}
+  else{const a=demoOps();a.push({id:'o'+Date.now(),nombre,estrellas:opStars,texto,publicada:false,...extra,fecha:Date.now()});demoOpsSave(a);opsAdmin=a;renderOps()}
   listo();
  }catch(err){$('opErr').textContent='No se pudo enviar. Revisá tu conexión y probá de nuevo.'}
  $('opEnviar').disabled=false;
