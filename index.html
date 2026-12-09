@@ -256,6 +256,32 @@ nav .favlink{display:inline-flex;align-items:center;gap:5px}.favlink svg{width:2
   </div>
  </div>
 </div></section>
+<style>
+.ops{border-top:1px solid var(--line)}
+.ophead{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
+.resumen{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;color:var(--mute)}
+.resumen b{font-size:22px;color:var(--ink)}
+.st{color:var(--gold);letter-spacing:2px;font-size:20px;white-space:nowrap}.st i{font-style:normal;color:var(--line)}
+.opgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}
+.opc{border:1.5px solid var(--gold2);border-radius:18px;padding:20px 22px;background:var(--bg);box-shadow:0 10px 24px -18px var(--deep);display:flex;flex-direction:column;gap:10px}
+.opc p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.opc .quien{font-size:14px;color:var(--mute);margin-top:auto}.opc .quien b{color:var(--ink);font-weight:600}
+.opc .adm{margin-top:4px}
+.opPend{background:var(--pink);border:1.5px dashed var(--deep);border-radius:18px;padding:18px;margin-bottom:26px}
+.opPend h3{font-size:22px;margin-bottom:14px}
+.mas{display:flex;justify-content:center;margin-top:22px}
+.stars{display:flex;gap:4px}
+.stars button{width:46px;height:46px;border:0;background:none;font-size:34px;line-height:1;color:var(--line);cursor:pointer;padding:0}
+.stars button.on{color:var(--gold)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.gracias{text-align:center;padding:10px 0}.gracias p{font-size:18px;margin:0 0 18px}
+</style>
+<section class="band ops" id="opiniones"><div class="wrap">
+ <div class="head ophead"><div><h2>Lo que dicen nuestras clientas</h2><span class="rule"></span><p class="resumen" id="opResumen"></p></div><button class="btn" id="opBtn" type="button">Dejar mi opinión</button></div>
+ <div class="opPend" id="opPend" hidden><h3>Opiniones pendientes</h3><div class="opgrid" id="opPendList"></div></div>
+ <div class="opgrid" id="opList"></div>
+ <div class="mas" id="opMas" hidden><button class="btn ghost" type="button" id="opMasBtn">Ver más opiniones</button></div>
+</div></section>
 </main>
 
 <style>
@@ -412,6 +438,19 @@ footer{padding:22px max(5vw,18px);font-size:14px;color:var(--mute);text-align:ce
  <div class="fgal"><div class="slides" id="fSlides"></div><button class="nv p" id="fPrev" aria-label="Foto anterior">‹</button><button class="nv n" id="fNext" aria-label="Foto siguiente">›</button><div class="dots" id="fDots"></div></div>
  <div class="finfo" id="fInfo"></div>
 </div></div>
+<div class="modal" id="opModal" hidden><form class="box" id="opForm">
+ <div id="opCampos">
+  <h3>Tu opinión</h3>
+  <p class="msg">Contanos cómo fue tu experiencia con ViBa 💕</p>
+  <label class="f">Tu nombre<input id="opNombre" maxlength="40" placeholder="Lucía" autocomplete="given-name"></label>
+  <div class="f">Calificación<div class="stars" id="opStars" role="radiogroup" aria-label="Calificación de 1 a 5 estrellas"></div></div>
+  <label class="f">Comentario<textarea id="opTexto" maxlength="500" placeholder="Me encantó la atención y la calidad de la ropa…"></textarea></label>
+  <label class="hp" aria-hidden="true">Web<input id="opWeb" tabindex="-1" autocomplete="off"></label>
+  <p class="err" id="opErr"></p>
+  <div class="row"><button type="button" class="btn ghost small" data-close>Cancelar</button><button class="btn small" id="opEnviar">Enviar opinión</button></div>
+ </div>
+ <div class="gracias" id="opGracias" hidden><h3>¡Gracias! 💕</h3><p>Tu opinión se publicará en breve.</p><button type="button" class="btn small" data-close>Cerrar</button></div>
+</form></div>
 <div class="modal" id="anModal" hidden><form class="box" id="anForm">
  <h3>Barra de anuncio</h3>
  <p class="msg">Aparece arriba de todo en la web. Dejala vacía para ocultarla.</p>
@@ -505,6 +544,7 @@ async function startFirebase(){
  await loadScript(b+'firebase-app-compat.js');await loadScript(b+'firebase-auth-compat.js');await loadScript(b+'firebase-firestore-compat.js');
  firebase.initializeApp(FIREBASE);
  fb={db:firebase.firestore(),auth:firebase.auth()};
+ cargarOps();
  fb.db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
  // El texto de la barra de anuncio se guarda en un documento aparte (no tiene «creado», así que no aparece como prenda)
  fb.db.collection('productos').doc('anuncio-config').onSnapshot(d=>{anuncio=(d.exists&&d.data().texto)||'';renderAnuncio()},()=>{});
@@ -528,7 +568,7 @@ function toggleFav(id){favs=esFav(id)?favs.filter(x=>x!==id):[...favs,id];try{lo
 
 if(FIREBASE){startFirebase().catch(()=>{demoLoad();render();renderAnuncio()})}else{demoLoad();if(modoAdmin())isAdmin=true}
 
-function setAdmin(v){isAdmin=v;if(v)$('login').hidden=true;document.body.classList.toggle('admin',v);$('abar').hidden=!v;$('abarTxt').textContent=fb?'Modo administradora':'Modo administradora · prueba';render()}
+function setAdmin(v){isAdmin=v;if(v)$('login').hidden=true;document.body.classList.toggle('admin',v);$('abar').hidden=!v;$('abarTxt').textContent=fb?'Modo administradora':'Modo administradora · prueba';render();if(typeof syncOpsAdmin==='function')syncOpsAdmin()}
 
 /* ---- ayudas ---- */
 const DIA=864e5;
@@ -752,7 +792,77 @@ $('anForm').addEventListener('submit',async e=>{
  $('anSave').disabled=false;
 });
 
+/* ---- opiniones de clientas (se publican solo cuando la administradora las aprueba) ---- */
+let ops=[],opsAdmin=[],opsVer=6,opStars=0,unsubAdmin=null;
+const DEMO_OP='viba-demo-opiniones';
+const msDe=f=>f&&typeof f.toMillis==='function'?f.toMillis():(+f||0);
+const estrellas=n=>{n=Math.max(0,Math.min(5,Math.round(n)));return `<span class="st" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`};
+const fechaTxt=ms=>ms?new Date(ms).toLocaleDateString('es-UY',{day:'numeric',month:'long',year:'numeric'}):'';
+const demoOps=()=>{try{return JSON.parse(localStorage.getItem(DEMO_OP)||'[]')}catch(e){return []}};
+const demoOpsSave=a=>{try{localStorage.setItem(DEMO_OP,JSON.stringify(a))}catch(e){}};
+function cargarOps(){
+ if(fb){fb.db.collection('opiniones').where('publicada','==',true).onSnapshot(s=>{ops=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));renderOps()},()=>{});}
+ else{const a=demoOps();ops=a.filter(o=>o.publicada);opsAdmin=a;renderOps()}
+}
+function syncOpsAdmin(){
+ if(!fb){opsAdmin=demoOps();renderOps();return}
+ if(isAdmin&&!unsubAdmin){unsubAdmin=fb.db.collection('opiniones').onSnapshot(s=>{opsAdmin=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));renderOps()},()=>{})}
+ if(!isAdmin&&unsubAdmin){unsubAdmin();unsubAdmin=null;opsAdmin=[]}
+ renderOps();
+}
+function opCard(o,adm){
+ return `<article class="opc">${estrellas(o.estrellas)}<p>${esc(o.texto)}</p><span class="quien"><b>${esc(o.nombre)}</b>${o.fecha?' · '+fechaTxt(msDe(o.fecha)):''}</span>${adm?`<div class="adm" data-oid="${esc(o.id)}">${o.publicada?'':'<button data-op="pub">Publicar</button>'}<button class="del" data-op="del">Borrar</button></div>`:''}</article>`;
+}
+function renderOps(){
+ const pub=(isAdmin?opsAdmin.filter(o=>o.publicada):ops).slice().sort((a,b)=>msDe(b.fecha)-msDe(a.fecha));
+ const pend=isAdmin?opsAdmin.filter(o=>!o.publicada).sort((a,b)=>msDe(b.fecha)-msDe(a.fecha)):[];
+ $('opPend').hidden=!pend.length;
+ $('opPendList').innerHTML=pend.map(o=>opCard(o,true)).join('');
+ if(pub.length){
+  const media=pub.reduce((s,o)=>s+(+o.estrellas||0),0)/pub.length;
+  $('opResumen').innerHTML=`${estrellas(media)}<b>${media.toFixed(1).replace('.',',')}</b><span>· ${pub.length} ${pub.length===1?'opinión':'opiniones'}</span>`;
+  $('opBtn').textContent='Dejar mi opinión';
+ }else{
+  $('opResumen').textContent='Todavía no hay opiniones publicadas.';
+  $('opBtn').textContent='Sé la primera en opinar';
+ }
+ $('opList').innerHTML=pub.slice(0,opsVer).map(o=>opCard(o,isAdmin)).join('');
+ $('opMas').hidden=pub.length<=opsVer;
+}
+$('opMasBtn').addEventListener('click',()=>{opsVer+=6;renderOps()});
+function pintarStars(){$('opStars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===opStars}" aria-label="${n} ${n===1?'estrella':'estrellas'}" data-star="${n}" class="${n<=opStars?'on':''}">★</button>`).join('')}
+$('opStars').addEventListener('click',e=>{const b=e.target.closest('[data-star]');if(!b)return;opStars=+b.dataset.star;pintarStars()});
+$('opBtn').addEventListener('click',()=>{
+ opStars=0;pintarStars();$('opNombre').value='';$('opTexto').value='';$('opWeb').value='';$('opErr').textContent='';
+ $('opCampos').hidden=false;$('opGracias').hidden=true;$('opModal').hidden=false;$('opNombre').focus();
+});
+$('opForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const nombre=$('opNombre').value.trim(),texto=$('opTexto').value.trim();
+ if(!nombre){$('opErr').textContent='Poné tu nombre.';return}
+ if(!opStars){$('opErr').textContent='Elegí cuántas estrellas le das.';return}
+ if(!texto){$('opErr').textContent='Escribí un comentario.';return}
+ const listo=()=>{$('opCampos').hidden=true;$('opGracias').hidden=false};
+ if($('opWeb').value){listo();return} // trampa para robots
+ $('opEnviar').disabled=true;
+ try{
+  if(fb){await fb.db.collection('opiniones').add({nombre,estrellas:opStars,texto,publicada:false,fecha:firebase.firestore.FieldValue.serverTimestamp()})}
+  else{const a=demoOps();a.push({id:'o'+Date.now(),nombre,estrellas:opStars,texto,publicada:false,fecha:Date.now()});demoOpsSave(a);opsAdmin=a;renderOps()}
+  listo();
+ }catch(err){$('opErr').textContent='No se pudo enviar. Revisá tu conexión y probá de nuevo.'}
+ $('opEnviar').disabled=false;
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-op]');if(!b||!isAdmin)return;
+ const id=b.parentElement.dataset.oid;
+ const upd=async(cambio)=>{if(fb){cambio?await fb.db.collection('opiniones').doc(id).update(cambio):await fb.db.collection('opiniones').doc(id).delete()}else{let a=demoOps();a=cambio?a.map(o=>o.id===id?{...o,...cambio}:o):a.filter(o=>o.id!==id);demoOpsSave(a);opsAdmin=a;ops=a.filter(o=>o.publicada);renderOps()}};
+ if(b.dataset.op==='pub'){b.disabled=true;try{await upd({publicada:true})}catch(err){b.disabled=false;b.textContent='Error'}return}
+ if(b.dataset.sure){try{await upd(null)}catch(err){b.textContent='Error'}return}
+ b.dataset.sure='1';b.textContent='¿Seguro? Tocá otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Borrar'}},4000);
+});
+
 renderAnuncio();
+if(!FIREBASE)cargarOps();
 route();
 if(isAdmin)setAdmin(true);
 }
