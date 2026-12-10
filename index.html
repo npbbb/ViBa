@@ -351,6 +351,17 @@ nav .favlink{display:inline-flex;align-items:center;gap:5px}.favlink svg{width:2
 }
 </style>
 <main id="catview" class="catv" hidden>
+ <style>
+ .catnav{display:block;position:sticky;top:var(--hh,72px);z-index:4;background:color-mix(in srgb,var(--bg) 96%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+ .catnav .in{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px max(5vw,16px);max-width:calc(1240px + 10vw);margin:0 auto;scroll-padding-inline:max(5vw,16px)}
+ .catnav .in::-webkit-scrollbar{display:none}
+ .catnav a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--gold2);text-decoration:none;font-size:15px;font-weight:600;color:var(--ink);background:var(--bg);white-space:nowrap}
+ .catnav a:hover{border-color:var(--gold)}
+ .catnav a.on{background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:var(--gold);color:#2e1d10}
+ .catnav a.fv{color:var(--deep)}.catnav a.fv.on{color:#2e1d10}
+ @media(max-width:600px){.catnav a{min-height:38px;padding:0 13px;font-size:14px}}
+ </style>
+ <nav class="catnav" aria-label="Categorías"><div class="in" id="catNav"></div></nav>
  <section class="band top"><div class="wrap">
   <a class="back" href="#coleccion">← Volver a la colección</a>
   <h2 id="cvTitle"></h2><span class="rule"></span>
@@ -648,6 +659,8 @@ function render(){
  list.sort((a,b)=>((a.agotado?1:0)-(b.agotado?1:0))||cmp(a,b));
  const disp=list.filter(p=>!p.agotado).length;
  $('cvTitle').textContent=esFavs?'Mis favoritos':c[1];
+ $('catNav').innerHTML=CATS.map(([k,n])=>`<a href="#${k}" class="${k===vista?'on':''}"${k===vista?' aria-current="page"':''}>${esc(n)}</a>`).join('')+`<a href="#favoritos" class="fv${esFavs?' on':''}"${esFavs?' aria-current="page"':''}>♡ Favoritos</a>`;
+ requestAnimationFrame(()=>{const on=$('catNav').querySelector('.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'})});
  $('cvCount').textContent=disp?`${disp} ${disp===1?'prenda disponible':'prendas disponibles'}${fTalle?' en talle '+fTalle:''}`:'';
  $('addBtn').hidden=!isAdmin||esFavs;
  const vacio=esFavs?`<div class="empty" style="grid-column:1/-1"><p>Todavía no guardaste prendas. Tocá el corazón ♡ en las que te gusten y las vas a encontrar acá.</p><a class="btn" href="#coleccion">Ver la colección</a></div>`
@@ -889,6 +902,8 @@ document.addEventListener('click',async e=>{
  b.dataset.sure='1';b.textContent='¿Seguro? Tocá otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Borrar'}},4000);
 });
 
+const setHH=()=>{const h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')};
+setHH();window.addEventListener('resize',setHH);
 renderAnuncio();
 if(!FIREBASE)cargarOps();
 route();
