@@ -849,7 +849,7 @@ function renderOps(){
   $('opBtn').textContent='Dejar mi opinión';
  }else{
   $('opResumen').textContent='Todavía no hay opiniones publicadas.';
-  $('opBtn').textContent='Sé la primera en opinar';
+  $('opBtn').textContent='Tu opinión nos importa';
  }
  $('opList').innerHTML=pub.slice(0,opsVer).map(o=>opCard(o,isAdmin)).join('');
  $('opMas').hidden=pub.length<=opsVer;
