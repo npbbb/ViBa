@@ -478,6 +478,14 @@ footer{padding:22px max(5vw,18px);font-size:14px;color:var(--mute);text-align:ce
  <p class="err" id="anErr"></p>
  <div class="row"><button type="button" class="btn ghost small" data-close>Cancelar</button><button class="btn small" id="anSave">Guardar</button></div>
 </form></div>
+<style>
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:14px;background:var(--ink);color:#fff;border-radius:14px;padding:10px 10px 10px 18px;font-size:15px;box-shadow:0 12px 30px -10px #0007;overflow:hidden;max-width:calc(100% - 24px)}
+.toast button{min-height:40px;border-radius:999px;border:0;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2e1d10;font:600 14px Montserrat,sans-serif;padding:0 16px;cursor:pointer;white-space:nowrap}
+.toast i{position:absolute;left:0;bottom:0;height:3px;background:var(--gold2);width:100%;transform-origin:left;animation:toastBar 5s linear forwards}
+@keyframes toastBar{to{transform:scaleX(0)}}
+@media(max-width:600px){.toast{bottom:76px;width:calc(100% - 24px);justify-content:space-between}}
+</style>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastTxt"></span><button type="button" id="toastUndo">Deshacer</button><i id="toastBar"></i></div>
 <div class="abar" id="abar" hidden><span id="abarTxt">Modo administradora</span><button id="anBtn">Anuncio</button><button id="logout">Salir</button></div>
 
 <div class="modal" id="login" hidden><div class="box">
@@ -556,6 +564,7 @@ const store={
  async add(p){if(fb){await fb.db.collection('productos').add({...p,creado:Date.now()})}else{all.unshift({...p,id:'d'+Date.now(),creado:Date.now()});if(!demoSave()){all.shift();throw new Error('lleno')}render()}},
  async update(id,p){if(fb){await fb.db.collection('productos').doc(id).update(p)}else{const i=all.findIndex(x=>x.id===id);const old=all[i];all[i]={...old,...p};if(!demoSave()){all[i]=old;throw new Error('lleno')}render()}},
  async remove(id){if(fb){await fb.db.collection('productos').doc(id).delete()}else{all=all.filter(x=>x.id!==id);demoSave();render()}},
+ async restore(p){const {id,...datos}=p;if(fb){await fb.db.collection('productos').doc(id).set(datos)}else{all.push(p);all.sort((a,b)=>(b.creado||0)-(a.creado||0));demoSave();render()}},
  async setAnuncio(txt){if(fb){await fb.db.collection('productos').doc('anuncio-config').set({texto:txt})}else{anuncio=txt;try{localStorage.setItem(DEMO_AN,txt)}catch(e){}renderAnuncio()}}
 };
 function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
@@ -802,7 +811,7 @@ $('grid').addEventListener('click',async e=>{
  const id=b.parentElement.dataset.id,p=all.find(x=>x.id===id);if(!p)return;
  if(b.dataset.act==='edit')return openForm(p);
  if(b.dataset.act==='stock'||b.dataset.act==='ultimas'){const k=b.dataset.act==='stock'?'agotado':'ultimas';b.disabled=true;try{await store.update(id,{[k]:!p[k]})}catch(err){b.disabled=false;b.textContent='Error'}return}
- if(b.dataset.sure){try{await store.remove(id)}catch(err){b.textContent='Error'}return}
+ if(b.dataset.sure){const copia={...p};try{await store.remove(id);avisoDeshacer('Prenda borrada',()=>store.restore(copia))}catch(err){b.textContent='Error'}return}
  b.dataset.sure='1';b.textContent='¿Seguro? Tocá otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Borrar'}},4000);
 });
 
@@ -898,10 +907,29 @@ document.addEventListener('click',async e=>{
  const id=b.parentElement.dataset.oid;
  const upd=async(cambio)=>{if(fb){cambio?await fb.db.collection('opiniones').doc(id).update(cambio):await fb.db.collection('opiniones').doc(id).delete()}else{let a=demoOps();a=cambio?a.map(o=>o.id===id?{...o,...cambio}:o):a.filter(o=>o.id!==id);demoOpsSave(a);opsAdmin=a;ops=a.filter(o=>o.publicada);renderOps()}};
  if(b.dataset.op==='pub'){b.disabled=true;try{await upd({publicada:true})}catch(err){b.disabled=false;b.textContent='Error'}return}
- if(b.dataset.sure){try{await upd(null)}catch(err){b.textContent='Error'}return}
+ if(b.dataset.sure){const o=opsAdmin.find(x=>x.id===id);try{await upd(null);if(o)avisoDeshacer('Opinión borrada',()=>restaurarOp(o))}catch(err){b.textContent='Error'}return}
  b.dataset.sure='1';b.textContent='¿Seguro? Tocá otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Borrar'}},4000);
 });
 
+/* ---- deshacer (5 segundos) ---- */
+let toastT=null,toastFn=null;
+function avisoDeshacer(txt,fn){
+ clearTimeout(toastT);toastFn=fn;
+ $('toastTxt').textContent=txt;$('toast').hidden=false;
+ const bar=$('toastBar');bar.style.animation='none';void bar.offsetWidth;bar.style.animation='';
+ toastT=setTimeout(()=>{$('toast').hidden=true;toastFn=null},5000);
+}
+$('toastUndo').addEventListener('click',async()=>{
+ const fn=toastFn;if(!fn)return;toastFn=null;clearTimeout(toastT);
+ $('toastUndo').disabled=true;
+ try{await fn();$('toast').hidden=true}catch(err){$('toastTxt').textContent='No se pudo deshacer';setTimeout(()=>{$('toast').hidden=true},2500)}
+ $('toastUndo').disabled=false;
+});
+async function restaurarOp(o){
+ const {id,...datos}=o;
+ if(fb){await fb.db.collection('opiniones').doc(id).set(datos)}
+ else{const a=demoOps();a.push(o);demoOpsSave(a);opsAdmin=a;ops=a.filter(x=>x.publicada);renderOps()}
+}
 const setHH=()=>{const h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')};
 setHH();window.addEventListener('resize',setHH);
 renderAnuncio();
