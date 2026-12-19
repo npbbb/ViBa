@@ -6,6 +6,9 @@
 <title>ViBa Indumentaria</title>
 <meta name="description" content="ViBa Indumentaria: ropa femenina. Mirá nuestras prendas y consultá por WhatsApp.">
 <meta name="theme-color" content="#ffffff">
+<!-- Contador de visitas (Vercel Web Analytics) -->
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <link rel="icon" type="image/png" sizes="192x192" href="/icono.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
@@ -317,6 +320,8 @@ nav .favlink{display:inline-flex;align-items:center;gap:5px}.favlink svg{width:2
 .sk p{height:14px;margin:14px 16px;border-radius:7px;background:var(--pink)}.sk p+p{width:45%;margin-top:0}
 @keyframes brillo{from{background-position:100% 0}to{background-position:0 0}}
 .ph img{cursor:zoom-in}
+.ph>img.one{position:absolute;inset:0}
+.nf{position:absolute;right:8px;bottom:8px;background:#ffffffeb;color:var(--ink);font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;pointer-events:none}
 .slides{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .slides::-webkit-scrollbar{display:none}
 .slides img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}
@@ -571,11 +576,30 @@ let fTalle='',orden='nuevo',vista='',pendP='';
 const DEMO_KEY='viba-demo-productos',DEMO_AN='viba-demo-anuncio';
 const demoLoad=()=>{try{all=JSON.parse(localStorage.getItem(DEMO_KEY)||'[]')}catch(e){all=[]}try{anuncio=localStorage.getItem(DEMO_AN)||''}catch(e){}};
 const demoSave=()=>{try{localStorage.setItem(DEMO_KEY,JSON.stringify(all));return true}catch(e){return false}};
+/* Las fotos grandes de cada prenda se guardan aparte (documento «ID-fotos», sin «creado», así no entra en la lista).
+   En la prenda queda solo una miniatura («mini») para que la web cargue rápido. */
+const DEMO_FOTOS='viba-demo-fotos';
+const demoFotos=()=>{try{return JSON.parse(localStorage.getItem(DEMO_FOTOS)||'{}')}catch(e){return {}}};
+const demoFotosSave=o=>{try{localStorage.setItem(DEMO_FOTOS,JSON.stringify(o));return true}catch(e){return false}};
+const BORRAR=()=>firebase.firestore.FieldValue.delete();
 const store={
- async add(p){if(fb){await fb.db.collection('productos').add({...p,creado:Date.now()})}else{all.unshift({...p,id:'d'+Date.now(),creado:Date.now()});if(!demoSave()){all.shift();throw new Error('lleno')}render()}},
- async update(id,p){if(fb){await fb.db.collection('productos').doc(id).update(p)}else{const i=all.findIndex(x=>x.id===id);const old=all[i];all[i]={...old,...p};if(!demoSave()){all[i]=old;throw new Error('lleno')}render()}},
- async remove(id){if(fb){await fb.db.collection('productos').doc(id).delete()}else{all=all.filter(x=>x.id!==id);demoSave();render()}},
- async restore(p){const {id,...datos}=p;if(fb){await fb.db.collection('productos').doc(id).set(datos)}else{all.push(p);all.sort((a,b)=>(b.creado||0)-(a.creado||0));demoSave();render()}},
+ async add(p,fs){
+  if(fb){const ref=fb.db.collection('productos').doc();await fb.db.collection('productos').doc(ref.id+'-fotos').set({fotos:fs||[]});await ref.set({...p,creado:Date.now()});fotosCache[ref.id]=fs||[]}
+  else{const id='d'+Date.now(),m=demoFotos();m[id]=fs||[];if(!demoFotosSave(m))throw new Error('lleno');all.unshift({...p,id,creado:Date.now()});if(!demoSave()){all.shift();throw new Error('lleno')}fotosCache[id]=fs||[];render()}
+ },
+ async update(id,p,fs){
+  if(fb){if(fs!==undefined){await fb.db.collection('productos').doc(id+'-fotos').set({fotos:fs});fotosCache[id]=fs;p={...p,fotos:BORRAR(),foto:BORRAR()}}await fb.db.collection('productos').doc(id).update(p)}
+  else{const i=all.findIndex(x=>x.id===id);const old=all[i];let nuevo={...old,...p};if(fs!==undefined){const m=demoFotos();m[id]=fs;if(!demoFotosSave(m))throw new Error('lleno');fotosCache[id]=fs;delete nuevo.fotos;delete nuevo.foto}all[i]=nuevo;if(!demoSave()){all[i]=old;throw new Error('lleno')}render()}
+ },
+ async remove(id){
+  if(fb){await fb.db.collection('productos').doc(id).delete();fb.db.collection('productos').doc(id+'-fotos').delete().catch(()=>{})}
+  else{all=all.filter(x=>x.id!==id);demoSave();const m=demoFotos();delete m[id];demoFotosSave(m);render()}
+ },
+ async restore(p,fs){
+  const {id,...datos}=p;
+  if(fb){if(fs&&p.mini)await fb.db.collection('productos').doc(id+'-fotos').set({fotos:fs});await fb.db.collection('productos').doc(id).set(datos)}
+  else{if(fs&&p.mini){const m=demoFotos();m[id]=fs;demoFotosSave(m)}all.push(p);all.sort((a,b)=>(b.creado||0)-(a.creado||0));demoSave();render()}
+ },
  async setAnuncio(txt){if(fb){await fb.db.collection('productos').doc('anuncio-config').set({texto:txt})}else{anuncio=txt;try{localStorage.setItem(DEMO_AN,txt)}catch(e){}renderAnuncio()}}
 };
 function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
@@ -587,7 +611,7 @@ async function startFirebase(){
  // Guarda en el navegador lo ya descargado: la próxima visita las prendas aparecen al instante
  try{await fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
  cargarOps();
- fb.db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));if(cargando&&(all.length||!s.metadata.fromCache)){cargando=false;errorCarga=false}render()},()=>finCarga(true));
+ fb.db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));if(cargando&&(all.length||!s.metadata.fromCache)){cargando=false;errorCarga=false}render();if(isAdmin&&!s.metadata.fromCache)migrarFotos()},()=>finCarga(true));
  // El texto de la barra de anuncio se guarda en un documento aparte (no tiene «creado», así que no aparece como prenda)
  fb.db.collection('productos').doc('anuncio-config').onSnapshot(d=>{anuncio=(d.exists&&d.data().texto)||'';renderAnuncio()},()=>{});
  fb.auth.getRedirectResult().catch(e=>{openLogin();$('loginErr').textContent=textoError(e)});
@@ -610,11 +634,42 @@ function toggleFav(id){favs=esFav(id)?favs.filter(x=>x!==id):[...favs,id];try{lo
 
 if(FIREBASE){startFirebase().catch(()=>finCarga(true))}else{demoLoad();if(modoAdmin())isAdmin=true}
 
-function setAdmin(v){isAdmin=v;if(v)$('login').hidden=true;document.body.classList.toggle('admin',v);$('abar').hidden=!v;$('abarTxt').textContent=fb?'Modo administradora':'Modo administradora · prueba';render();if(typeof syncOpsAdmin==='function')syncOpsAdmin()}
+/* Pasa las prendas del formato antiguo (fotos dentro) al nuevo (miniatura + fotos aparte). Lo hace la administradora al entrar. */
+let migrando=false;
+async function migrarFotos(){
+ if(migrando||!isAdmin)return;
+ const viejas=all.filter(p=>!p.mini&&Array.isArray(p.fotos)&&p.fotos.length);
+ if(!viejas.length)return;
+ migrando=true;let k=0;
+ for(const p of viejas){
+  if(!isAdmin)break;
+  k++;$('abarTxt').textContent=`Optimizando fotos ${k}/${viejas.length}…`;
+  try{const fs=fotosDe(p);const mini=await miniDe(fs[0]);await store.update(p.id,{mini,nFotos:fs.length},fs)}catch(e){}
+ }
+ migrando=false;
+ if(isAdmin)$('abarTxt').textContent=fb?'Modo administradora':'Modo administradora · prueba';
+}
+function setAdmin(v){isAdmin=v;if(v)$('login').hidden=true;document.body.classList.toggle('admin',v);$('abar').hidden=!v;$('abarTxt').textContent=fb?'Modo administradora':'Modo administradora · prueba';render();if(typeof syncOpsAdmin==='function')syncOpsAdmin();if(v)setTimeout(migrarFotos,1500)}
 
 /* ---- ayudas ---- */
 const DIA=864e5;
-const fotosDe=p=>(Array.isArray(p.fotos)&&p.fotos.length?p.fotos:(p.foto?[p.foto]:[])).filter(f=>/^data:image\/|^https:\/\//.test(f));
+const okImg=f=>typeof f==='string'&&/^data:image\/|^https:\/\//.test(f);
+// fotos guardadas dentro de la prenda (formato antiguo)
+const fotosDe=p=>(Array.isArray(p.fotos)&&p.fotos.length?p.fotos:(p.foto?[p.foto]:[])).filter(okImg);
+const portada=p=>okImg(p.mini)?p.mini:(fotosDe(p)[0]||'');
+const cuantas=p=>p.mini?(+p.nFotos||1):fotosDe(p).length;
+const fotosCache={};
+async function cargarFotos(p){
+ if(!p.mini)return fotosDe(p);
+ if(fotosCache[p.id])return fotosCache[p.id];
+ let fs=[];
+ if(fb){const d=await fb.db.collection('productos').doc(p.id+'-fotos').get();fs=(d.exists&&d.data().fotos)||[]}
+ else{fs=demoFotos()[p.id]||[]}
+ fs=fs.filter(okImg);if(!fs.length)fs=[p.mini];
+ fotosCache[p.id]=fs;return fs;
+}
+// miniatura pequeña para la lista
+function miniDe(src,m=420,q=.62){return new Promise((ok,ko)=>{const img=new Image();img.onload=()=>{const r=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q))};img.onerror=ko;img.src=src})}
 const num=s=>{const d=String(s||'').replace(/[^\d,]/g,'').replace(',','.');return d?parseFloat(d):NaN};
 const esNuevo=p=>!p.agotado&&p.creado&&Date.now()-p.creado<7*DIA;
 const enOferta=p=>!p.agotado&&p.precioAnt&&p.precio;
@@ -654,9 +709,9 @@ function abrirPendiente(){
  vista='';route();abrirFicha(p.id,0);
 }
 function card(p,adm){
- const fs=fotosDe(p);
- const imgs=fs.length?`<div class="slides">${fs.map((f,i)=>`<img src="${esc(f)}" alt="${esc(p.nombre)}${fs.length>1?' – foto '+(i+1):''}" loading="lazy" data-i="${i}">`).join('')}</div>`:'<span class="none">ViBa</span>';
- const dots=fs.length>1?`<div class="dots">${fs.map((_,i)=>`<button type="button" data-dot="${i}" class="${i?'':'on'}" aria-label="Ver foto ${i+1}"></button>`).join('')}</div>`:'';
+ const pt=portada(p),n=cuantas(p);
+ const imgs=pt?`<img class="one" src="${esc(pt)}" alt="${esc(p.nombre)}" loading="lazy" decoding="async" data-i="0">`:'<span class="none">ViBa</span>';
+ const dots=n>1?`<span class="nf">+${n-1} ${n-1===1?'foto':'fotos'}</span>`:'';
  const tl=tallesDe(p).map(t=>`<span>${esc(t)}</span>`).join('');
  const fav=esFav(p.id);
  return `<article class="prod${p.agotado?' out':''}" data-pid="${esc(p.id)}"><div class="ph">${imgs}<div class="tags">${tagsHTML(p)}</div><button type="button" class="fav${fav?' on':''}" data-fav aria-pressed="${fav}" aria-label="${fav?'Quitar de favoritos':'Guardar en favoritos'}">${ICON_HEART}</button>${dots}</div><div class="pb"><h3>${esc(p.nombre)}</h3>${precioHTML(p)}${tl?`<div class="tl">${tl}</div>`:''}${p.desc?`<p class="pd">${esc(p.desc)}</p>`:''}${accionesHTML(p)}${adm?`<div class="adm" data-id="${esc(p.id)}"><button data-act="edit">Editar</button><button data-act="stock">${p.agotado?'Volver a la venta':'Marcar agotado'}</button><button data-act="ultimas">${p.ultimas?'Quitar «Últimas»':'Últimas unidades'}</button><button class="del" data-act="del">Borrar</button></div>`:''}</div></article>`;
@@ -700,14 +755,18 @@ let fichaId='';
 function abrirFicha(id,i){
  const p=all.find(x=>x.id===id);if(!p)return;
  fichaId=id;
- const fs=fotosDe(p);
+ const pt=portada(p);
+ pintarGaleria(p,fotosCache[p.id]||(p.mini?(pt?[pt]:[]):fotosDe(p)),i);
+ renderFichaInfo();
+ $('ficha').hidden=false;
+ $('fichaX').focus();
+ if(p.mini&&!fotosCache[p.id])cargarFotos(p).then(fs=>{if(fichaId===id&&!$('ficha').hidden)pintarGaleria(p,fs,actual($('fSlides')))}).catch(()=>{});
+}
+function pintarGaleria(p,fs,i){
  $('fSlides').innerHTML=fs.length?fs.map((f,k)=>`<img src="${esc(f)}" alt="${esc(p.nombre)} – foto ${k+1}">`).join(''):'<span class="none">ViBa</span>';
  $('fDots').innerHTML=fs.length>1?fs.map((_,k)=>`<button type="button" data-dot="${k}" aria-label="Ver foto ${k+1}"></button>`).join(''):'';
  $('fPrev').hidden=$('fNext').hidden=fs.length<2;
- renderFichaInfo();
- $('ficha').hidden=false;
  requestAnimationFrame(()=>{irA($('fSlides'),i||0,false)});
- $('fichaX').focus();
 }
 function renderFichaInfo(){
  const p=all.find(x=>x.id===fichaId);if(!p)return;
@@ -792,11 +851,13 @@ function pintarFotos(){
 }
 $('pPhotos').addEventListener('click',e=>{const b=e.target.closest('[data-quitar]');if(!b)return;fotos.splice(+b.dataset.quitar,1);pintarFotos()});
 function openForm(p){
- editing=p?p.id:null;fotos=p?fotosDe(p).slice(0,MAXF):[];
+ editing=p?p.id:null;fotos=[];
+ $('pSave').disabled=false;
+ if(p){$('pSave').disabled=true;$('pPick').hidden=true;$('pPhotos').innerHTML='<span class="msg">Cargando fotos…</span>';cargarFotos(p).then(fs=>{if(editing===p.id){fotos=fs.slice(0,MAXF);pintarFotos();$('pSave').disabled=false}}).catch(()=>{$('pErr').textContent='No se pudieron cargar las fotos. Cerrá y probá de nuevo.'})}
  $('pfTitle').textContent=p?'Editar producto':'Añadir producto';
  $('pCat').value=p?p.cat:(CATS.some(c=>c[0]===vista)?vista:'vestidos');
  $('pName').value=p?.nombre||'';$('pPrice').value=p?.precio||'';$('pOld').value=p?.precioAnt||'';$('pSizes').value=p?.talles||'';$('pDesc').value=p?.desc||'';$('pPhoto').value='';
- $('pErr').textContent='';pintarFotos();
+ $('pErr').textContent='';if(!p)pintarFotos();
  $('form').hidden=false;$('pName').focus();
 }
 $('addBtn').addEventListener('click',()=>openForm(null));
@@ -812,12 +873,14 @@ $('pPhoto').addEventListener('change',async e=>{
 });
 $('pf').addEventListener('submit',async e=>{
  e.preventDefault();
- const p={cat:$('pCat').value,nombre:$('pName').value.trim(),precio:$('pPrice').value.trim(),precioAnt:$('pOld').value.trim(),talles:$('pSizes').value.trim(),desc:$('pDesc').value.trim(),fotos:fotos.slice(0,MAXF),foto:fotos[0]||''};
+ const fs=fotos.slice(0,MAXF);
+ const p={cat:$('pCat').value,nombre:$('pName').value.trim(),precio:$('pPrice').value.trim(),precioAnt:$('pOld').value.trim(),talles:$('pSizes').value.trim(),desc:$('pDesc').value.trim(),nFotos:fs.length};
  if(!p.nombre){$('pErr').textContent='Poné el nombre de la prenda.';return}
- // Firestore admite hasta ~1 MB por prenda: controlamos el tamaño de las fotos
- if(p.fotos.join('').length>900000){$('pErr').textContent='Las fotos ocupan demasiado. Quitá una foto o elegí otras.';return}
+ // Firestore admite hasta ~1 MB por documento: controlamos el tamaño de las fotos
+ if(fs.join('').length>900000){$('pErr').textContent='Las fotos ocupan demasiado. Quitá una foto o elegí otras.';return}
  $('pSave').disabled=true;$('pSave').textContent='Guardando…';
- try{editing?await store.update(editing,p):await store.add(p);$('form').hidden=true;if(vista!==p.cat&&vista!=='favoritos')location.hash=p.cat}
+ try{p.mini=fs.length?await miniDe(fs[0]):'';
+  editing?await store.update(editing,p,fs):await store.add(p,fs);$('form').hidden=true;if(vista!==p.cat&&vista!=='favoritos')location.hash=p.cat}
  catch(err){$('pErr').textContent=fb?'No se pudo guardar. Revisá la conexión.':'No queda espacio en este navegador (modo prueba). Usá menos fotos o conectá Firebase.'}
  $('pSave').disabled=false;$('pSave').textContent='Guardar';
 });
@@ -826,7 +889,7 @@ $('grid').addEventListener('click',async e=>{
  const id=b.parentElement.dataset.id,p=all.find(x=>x.id===id);if(!p)return;
  if(b.dataset.act==='edit')return openForm(p);
  if(b.dataset.act==='stock'||b.dataset.act==='ultimas'){const k=b.dataset.act==='stock'?'agotado':'ultimas';b.disabled=true;try{await store.update(id,{[k]:!p[k]})}catch(err){b.disabled=false;b.textContent='Error'}return}
- if(b.dataset.sure){const copia={...p};try{await store.remove(id);avisoDeshacer('Prenda borrada',()=>store.restore(copia))}catch(err){b.textContent='Error'}return}
+ if(b.dataset.sure){const copia={...p};let fsC=null;try{if(p.mini)fsC=await cargarFotos(p)}catch(e){}try{await store.remove(id);avisoDeshacer('Prenda borrada',()=>store.restore(copia,fsC))}catch(err){b.textContent='Error'}return}
  b.dataset.sure='1';b.textContent='¿Seguro? Tocá otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Borrar'}},4000);
 });
 
