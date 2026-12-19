@@ -309,6 +309,13 @@ nav .favlink{display:inline-flex;align-items:center;gap:5px}.favlink svg{width:2
 .empty{text-align:center;padding:48px 20px;border:1.5px dashed var(--rose);border-radius:18px;color:var(--mute)}
 .empty p{max-width:40ch;margin:0 auto 20px}
 .addbtn{margin-bottom:22px}
+.cargando{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--mute);font-weight:600;padding:6px 0 4px}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--pink);border-top-color:var(--gold);animation:giro .8s linear infinite}
+@keyframes giro{to{transform:rotate(360deg)}}
+.sk{border:1.5px solid var(--line);border-radius:18px;overflow:hidden;background:var(--bg)}
+.sk div{aspect-ratio:4/5;background:linear-gradient(100deg,var(--pink) 40%,#fff 50%,var(--pink) 60%);background-size:300% 100%;animation:brillo 1.4s ease-in-out infinite}
+.sk p{height:14px;margin:14px 16px;border-radius:7px;background:var(--pink)}.sk p+p{width:45%;margin-top:0}
+@keyframes brillo{from{background-position:100% 0}to{background-position:0 0}}
 .ph img{cursor:zoom-in}
 .slides{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .slides::-webkit-scrollbar{display:none}
@@ -556,6 +563,10 @@ $('pCat').innerHTML=CATS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`)
 
 /* ---- datos ---- */
 let all=[],isAdmin=false,fb=null,editing=null,fotos=[],anuncio='';
+// Mientras llegan las prendas de Firebase se muestra «Cargando prendas…»
+let cargando=!!FIREBASE,errorCarga=false;
+const finCarga=(err)=>{if(!cargando&&!err)return;cargando=false;errorCarga=!!err&&!all.length;render()};
+if(FIREBASE)setTimeout(()=>{if(cargando)finCarga(true)},15000);
 let fTalle='',orden='nuevo',vista='',pendP='';
 const DEMO_KEY='viba-demo-productos',DEMO_AN='viba-demo-anuncio';
 const demoLoad=()=>{try{all=JSON.parse(localStorage.getItem(DEMO_KEY)||'[]')}catch(e){all=[]}try{anuncio=localStorage.getItem(DEMO_AN)||''}catch(e){}};
@@ -573,8 +584,10 @@ async function startFirebase(){
  await loadScript(b+'firebase-app-compat.js');await loadScript(b+'firebase-auth-compat.js');await loadScript(b+'firebase-firestore-compat.js');
  firebase.initializeApp(FIREBASE);
  fb={db:firebase.firestore(),auth:firebase.auth()};
+ // Guarda en el navegador lo ya descargado: la próxima visita las prendas aparecen al instante
+ try{await fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
  cargarOps();
- fb.db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+ fb.db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));if(cargando&&(all.length||!s.metadata.fromCache)){cargando=false;errorCarga=false}render()},()=>finCarga(true));
  // El texto de la barra de anuncio se guarda en un documento aparte (no tiene «creado», así que no aparece como prenda)
  fb.db.collection('productos').doc('anuncio-config').onSnapshot(d=>{anuncio=(d.exists&&d.data().texto)||'';renderAnuncio()},()=>{});
  fb.auth.getRedirectResult().catch(e=>{openLogin();$('loginErr').textContent=textoError(e)});
@@ -595,7 +608,7 @@ let favs=[];try{favs=JSON.parse(localStorage.getItem('viba-favs')||'[]')}catch(e
 const esFav=id=>favs.includes(id);
 function toggleFav(id){favs=esFav(id)?favs.filter(x=>x!==id):[...favs,id];try{localStorage.setItem('viba-favs',JSON.stringify(favs))}catch(e){}render();if(!$('ficha').hidden&&fichaId===id)renderFichaInfo()}
 
-if(FIREBASE){startFirebase().catch(()=>{demoLoad();render();renderAnuncio()})}else{demoLoad();if(modoAdmin())isAdmin=true}
+if(FIREBASE){startFirebase().catch(()=>finCarga(true))}else{demoLoad();if(modoAdmin())isAdmin=true}
 
 function setAdmin(v){isAdmin=v;if(v)$('login').hidden=true;document.body.classList.toggle('admin',v);$('abar').hidden=!v;$('abarTxt').textContent=fb?'Modo administradora':'Modo administradora · prueba';render();if(typeof syncOpsAdmin==='function')syncOpsAdmin()}
 
@@ -674,7 +687,9 @@ function render(){
  $('addBtn').hidden=!isAdmin||esFavs;
  const vacio=esFavs?`<div class="empty" style="grid-column:1/-1"><p>Todavía no guardaste prendas. Tocá el corazón ♡ en las que te gusten y las vas a encontrar acá.</p><a class="btn" href="#coleccion">Ver la colección</a></div>`
   :`<div class="empty" style="grid-column:1/-1"><p>${isAdmin?'Todavía no hay prendas en esta categoría. Tocá «Añadir producto» para cargar la primera.':'Muy pronto vas a encontrar acá nuestras prendas. Mientras tanto, escribinos y te contamos qué hay disponible.'}</p>${isAdmin?'':`<a class="btn" href="${waLink('¡Hola Viviana! 💕 Estoy buscando '+c[1].toLowerCase()+' y quería saber qué tenés disponible ✨')}"><svg class="wa" aria-hidden="true"><use href="#wa-i"/></svg>Consultar por WhatsApp</a>`}</div>`;
- $('grid').innerHTML=list.length?list.map(p=>card(p,isAdmin&&!esFavs)).join(''):vacio;
+ const esqueleto=`<div class="cargando" style="grid-column:1/-1" role="status"><span class="spin" aria-hidden="true"></span>Cargando prendas…</div>`+Array.from({length:4},()=>'<div class="sk" aria-hidden="true"><div></div><p></p><p></p></div>').join('');
+ const fallo=`<div class="empty" style="grid-column:1/-1"><p>No se pudieron cargar las prendas. Revisá tu conexión y volvé a intentarlo.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button></div>`;
+ $('grid').innerHTML=list.length?list.map(p=>card(p,isAdmin&&!esFavs)).join(''):(cargando?esqueleto:(errorCarga?fallo:vacio));
 }
 window.addEventListener('hashchange',route);
 $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-talle]');if(!b)return;fTalle=b.dataset.talle;render()});
