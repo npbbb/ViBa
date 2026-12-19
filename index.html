@@ -424,6 +424,7 @@ footer{padding:22px max(5vw,18px);font-size:14px;color:var(--mute);text-align:ce
 .f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-size:15px}
 .f input,.f select,.f textarea{font:16px Montserrat,sans-serif;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
 .f textarea{min-height:80px;resize:vertical}
+.money{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;overflow:hidden}.money b{display:grid;place-items:center;padding:0 12px;background:var(--pink);color:var(--goldt);font-weight:600}.money input{border:0!important;border-radius:0!important;flex:1;min-width:0}.money:focus-within{outline:3px solid var(--deep);outline-offset:2px}
 .photos{display:flex;gap:12px;flex-wrap:wrap}.photos:empty{display:none}
 .pthumb{position:relative;width:88px}.pthumb img{width:88px;aspect-ratio:4/5;object-fit:cover;border-radius:10px;border:1.5px solid var(--gold2);display:block}
 .pthumb button{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;border:0;background:var(--ink);color:#fff;cursor:pointer;font-size:16px;line-height:1}
@@ -517,8 +518,8 @@ footer{padding:22px max(5vw,18px);font-size:14px;color:var(--mute);text-align:ce
  <h3 id="pfTitle">Añadir producto</h3>
  <label class="f">Categoría<select id="pCat" required></select></label>
  <label class="f">Nombre de la prenda<input id="pName" required maxlength="80" placeholder="Vestido largo floreado"></label>
- <label class="f">Precio<input id="pPrice" maxlength="30" placeholder="$ 1.290"></label>
- <label class="f">Precio anterior (opcional, para mostrarla en oferta)<input id="pOld" maxlength="30" placeholder="$ 1.590"></label>
+ <label class="f">Precio<span class="money"><b>$</b><input id="pPrice" maxlength="12" inputmode="decimal" placeholder="1.290"></span></label>
+ <label class="f">Precio anterior (opcional, para mostrarla en oferta)<span class="money"><b>$</b><input id="pOld" maxlength="12" inputmode="decimal" placeholder="1.590"></span></label>
  <label class="f">Talles<input id="pSizes" maxlength="60" placeholder="S, M, L"></label>
  <label class="f">Descripción (opcional)<textarea id="pDesc" maxlength="300" placeholder="Tela, colores disponibles…"></textarea></label>
  <div class="f">Fotos (hasta 4, la primera es la principal)
@@ -672,18 +673,21 @@ async function cargarFotos(p){
 function miniDe(src,m=420,q=.62){return new Promise((ok,ko)=>{const img=new Image();img.onload=()=>{const r=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q))};img.onerror=ko;img.src=src})}
 const num=s=>{const d=String(s||'').replace(/[^\d,]/g,'').replace(',','.');return d?parseFloat(d):NaN};
 const esNuevo=p=>!p.agotado&&p.creado&&Date.now()-p.creado<7*DIA;
+// Precios siempre en pesos uruguayos: «$ 1.290»
+const fmtPrecio=s=>{s=String(s||'').trim();if(!s)return '';const n=num(s);return isNaN(n)?s:'$ '+n.toLocaleString('es-UY',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
+const sinSimbolo=s=>{const f=fmtPrecio(s);return f.startsWith('$ ')?f.slice(2):f};
 const enOferta=p=>!p.agotado&&p.precioAnt&&p.precio;
 const tallesDe=p=>(p.talles||'').split(',').map(t=>t.trim()).filter(Boolean);
 const emoDe=p=>({vestidos:'👗',faldas:'👗',blusas:'👚',pantalones:'👖',abrigos:'🧥',accesorios:'👜'}[p.cat]||'🛍️');
-const msgConsulta=p=>`¡Hola Viviana! 😍 Me enamoré de esta prenda de ViBa:\n${emoDe(p)} ${p.nombre}${p.precio?`\n💰 ${p.precio}`:''}\n¿La tenés disponible? ¿En qué talles? ✨`;
+const msgConsulta=p=>`¡Hola Viviana! 😍 Me enamoré de esta prenda de ViBa:\n${emoDe(p)} ${p.nombre}${p.precio?`\n💰 ${fmtPrecio(p.precio)}`:''}\n¿La tenés disponible? ¿En qué talles? ✨`;
 const linkPrenda=p=>location.origin+location.pathname+'#p-'+p.id;
-const linkCompartir=p=>'https://wa.me/?text='+encodeURIComponent(`¡Mirá esta prenda de ViBa! 😍\n${emoDe(p)} ${p.nombre}${p.precio?' · '+p.precio:''}\n${linkPrenda(p)}`);
+const linkCompartir=p=>'https://wa.me/?text='+encodeURIComponent(`¡Mirá esta prenda de ViBa! 😍\n${emoDe(p)} ${p.nombre}${p.precio?' · '+fmtPrecio(p.precio):''}\n${linkPrenda(p)}`);
 const ICON_HEART=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.8 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.5 3.3 4.3 6.6-1.8 4.8-9.3 9.4-9.3 9.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,ICON_SHARE=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function tagsHTML(p){
  if(p.agotado)return '<span class="tag">Agotado</span>';
  return (enOferta(p)?'<span class="tag of">Oferta</span>':'')+(esNuevo(p)?'<span class="tag nu">Nuevo</span>':'')+(p.ultimas?'<span class="tag ul">Últimas unidades</span>':'');
 }
-const precioHTML=p=>p.precio?`<span class="price">${enOferta(p)?`<s>${esc(p.precioAnt)}</s>`:''}${esc(p.precio)}</span>`:'';
+const precioHTML=p=>p.precio?`<span class="price">${enOferta(p)?`<s>${esc(fmtPrecio(p.precioAnt))}</s>`:''}${esc(fmtPrecio(p.precio))}</span>`:'';
 function accionesHTML(p){
  return `<div class="acts2">${p.agotado?'<span class="sold">Sin stock por ahora</span>':`<a class="btn small" href="${waLink(msgConsulta(p))}"><svg class="wa" aria-hidden="true"><use href="#wa-i"/></svg>Consultar</a>`}<a class="ico" href="${linkCompartir(p)}" aria-label="Compartir esta prenda por WhatsApp" title="Compartir">${ICON_SHARE}</a></div>`;
 }
@@ -856,11 +860,12 @@ function openForm(p){
  if(p){$('pSave').disabled=true;$('pPick').hidden=true;$('pPhotos').innerHTML='<span class="msg">Cargando fotos…</span>';cargarFotos(p).then(fs=>{if(editing===p.id){fotos=fs.slice(0,MAXF);pintarFotos();$('pSave').disabled=false}}).catch(()=>{$('pErr').textContent='No se pudieron cargar las fotos. Cerrá y probá de nuevo.'})}
  $('pfTitle').textContent=p?'Editar producto':'Añadir producto';
  $('pCat').value=p?p.cat:(CATS.some(c=>c[0]===vista)?vista:'vestidos');
- $('pName').value=p?.nombre||'';$('pPrice').value=p?.precio||'';$('pOld').value=p?.precioAnt||'';$('pSizes').value=p?.talles||'';$('pDesc').value=p?.desc||'';$('pPhoto').value='';
+ $('pName').value=p?.nombre||'';$('pPrice').value=sinSimbolo(p?.precio);$('pOld').value=sinSimbolo(p?.precioAnt);$('pSizes').value=p?.talles||'';$('pDesc').value=p?.desc||'';$('pPhoto').value='';
  $('pErr').textContent='';if(!p)pintarFotos();
  $('form').hidden=false;$('pName').focus();
 }
 $('addBtn').addEventListener('click',()=>openForm(null));
+['pPrice','pOld'].forEach(k=>$(k).addEventListener('blur',()=>{$(k).value=sinSimbolo($(k).value)}));
 function achicar(file,m=800,q=.74){return new Promise((ok,ko)=>{
  const img=new Image(),url=URL.createObjectURL(file);
  img.onload=()=>{const r=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',q))};
@@ -874,7 +879,7 @@ $('pPhoto').addEventListener('change',async e=>{
 $('pf').addEventListener('submit',async e=>{
  e.preventDefault();
  const fs=fotos.slice(0,MAXF);
- const p={cat:$('pCat').value,nombre:$('pName').value.trim(),precio:$('pPrice').value.trim(),precioAnt:$('pOld').value.trim(),talles:$('pSizes').value.trim(),desc:$('pDesc').value.trim(),nFotos:fs.length};
+ const p={cat:$('pCat').value,nombre:$('pName').value.trim(),precio:fmtPrecio($('pPrice').value),precioAnt:fmtPrecio($('pOld').value),talles:$('pSizes').value.trim(),desc:$('pDesc').value.trim(),nFotos:fs.length};
  if(!p.nombre){$('pErr').textContent='Poné el nombre de la prenda.';return}
  // Firestore admite hasta ~1 MB por documento: controlamos el tamaño de las fotos
  if(fs.join('').length>900000){$('pErr').textContent='Las fotos ocupan demasiado. Quitá una foto o elegí otras.';return}
